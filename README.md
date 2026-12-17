@@ -4,7 +4,32 @@ This project uses Deep Learning (CNN) to predict the probability of a human play
 
 The model trains on real game data by analyzing the difference in engine evaluation (Stockfish) before and after a move.
 
+## Results
+
+All numbers come from the code in this repository, run on the committed sample in `data/processed/`.
+
+**Data.** 418 positions, each encoded as a 12x8x8 tensor (`X.npy`), with 110 blunder labels (26.3%) and 308 normal moves (`y.npy`). The sample is described below as 10 games. The arrays store no game ids, so the game count was not re-checked.
+
+**Results.**
+
+| Check | ROC-AUC | Source |
+|---|---|---|
+| CNN scored on its own training positions (`python evaluate.py`, committed `model.pt`) | 0.813 | `evaluate.py` |
+| CNN on held-out positions (318 train / 100 test, 5 seeds) | 0.761 (std 0.002) | `holdout_check.py` |
+| Logistic regression on the flattened tensor, same split | 0.752 | `holdout_check.py` |
+| Constant prediction (class share only) | 0.500 | by definition |
+
+The held-out split puts the last 100 positions (33 blunders) in the test set. The split is placed at a game boundary found from the board changing by 8 or more squares between neighbouring positions, so no game is shared between train and test, if that assumption holds.
+
+**Main findings.**
+
+- The CNN ranks blunders above normal moves better than chance (0.761 held-out), but only by 0.009 over logistic regression (0.752). With 100 test positions from a few games, this gap is within what another split could change.
+- `evaluate.py` scores the model on the data it was trained on, so its 0.813 is higher than the held-out result and is not a test score.
+- The sample is too small to say how the model behaves on other games, players, or rating levels. The threshold of 150 centipawns was used as given and was not varied. Results on the full Lichess database were not measured.
+
 ## ⚠️ Important Data Note
+
+`dataset.py` and `data/raw_pgn/sample.pgn`, mentioned below, are not in this repository at the moment. The committed arrays `data/processed/X.npy` and `y.npy` are what `train.py`, `evaluate.py` and `holdout_check.py` use, so the Results above can be reproduced without Stockfish or a PGN file.
 
 **The original project relies on the massive Lichess Database.**
 
@@ -66,6 +91,10 @@ Check the model's performance (ROC-AUC) on the processed data:
 ```bash
 python evaluate.py
 ```
+This scores the model on the same positions it was trained on. For a held-out check with a logistic regression baseline:
+```bash
+python holdout_check.py
+```
 Project Structure
 
 dataset.py: Handles PGN parsing, Stockfish interaction, and board tensor encoding.
@@ -75,6 +104,8 @@ model.py: PyTorch CNN architecture definition.
 train.py: Training loop and optimization.
 
 evaluate.py: Model inference and metric calculation.
+
+holdout_check.py: Held-out ROC-AUC and logistic regression baseline on the committed sample.
 
 data/: Directory for raw PGNs and processed .npy tensors.
 
